@@ -1,0 +1,1 @@
+import{_ as r,b as s,F as c,m as _,r as i,o as t,w as o,d,aE as n,t as l}from"./index-h6A-fcmt.js";const f={},m={class:"page-cell"};function p(v,u){const a=i("slide-in");return t(),s("div",m,[(t(),s(c,null,_(10,e=>o(d("div",{class:"item",key:e},[n(l(e),1)]),[[a]])),64))])}const g=r(f,[["render",p],["__scopeId","data-v-d2dd3ef9"]]);export{g as default};
