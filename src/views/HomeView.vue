@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useThrottleFn } from '@vueuse/core'
 import CodeCard from '@/components/CodeCard.vue'
 import IframeModal from '@/components/IframeModal.vue'
@@ -7,6 +7,7 @@ import IframeModal from '@/components/IframeModal.vue'
 const baseUrl = import.meta.env.BASE_URL
 
 const preloaderHide = ref(false)
+const worksReady = ref(false)
 const showTerminal = ref(false)
 
 const typewriterText = ref('')
@@ -55,6 +56,22 @@ const contactInfo = {
   phone: '17759795597',
   email: 'jiangwen5945@gmail.com'
 }
+
+const aboutCode = `const developer = {
+  name: 'jiangwen',
+  role: '前端工程师',
+  skill: ['HTML', 'JS', 'CSS'],
+  contact: {
+    email: '${contactInfo.email}',
+    phone: '${contactInfo.phone}'
+  },
+  sayHello() {
+    return '欢迎来到我的代码实验室🧪'
+  }
+}
+
+// 点击开启 Terminal 交互终端 →
+`
 
 const timers = []
 
@@ -114,29 +131,74 @@ function handleCodeCardClick() {
   }
 }
 
-const services = [
-  { icon: 'Monitor', label: 'Vue 前端开发' },
-  { icon: 'Odometer', label: '后台管理系统' },
-  { icon: 'ShoppingCart', label: '电商平台方案' },
-  { icon: 'Iphone', label: '移动端 H5' },
-  { icon: 'Refresh', label: '优化与重构' }
-]
-
+let observer = null
 let mouseMoveHandler = null
 let mouseLeaveHandler = null
-let observer = null
+let scrollRaf = 0
+let scrollHandler = null
 
-function smoothScroll(e, targetId) {
-  e.preventDefault()
-  const el = document.querySelector(targetId)
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+// 作品卡片滚动出入视窗时按可见比例轻微缩放
+function updateCardScale() {
+  const viewport = window.innerHeight
+  document.querySelectorAll('#work .showcase .item').forEach((el) => {
+    const rect = el.getBoundingClientRect()
+    const height = rect.height || 1
+    const visible = Math.max(0, Math.min(rect.bottom, viewport) - Math.max(rect.top, 0))
+    const ratio = Math.min(1, visible / height)
+    const scale = 0.8 + 0.2 * Math.min(1, ratio / 0.85)
+    el.style.setProperty('--card-scale', scale.toFixed(3))
+  })
+}
+
+// 左右两侧入场时序：预加载结束 + 左侧动画完成后，右侧作品才依次出现
+let pageLoaded = false
+let leftAnimationsDone = false
+let revealScheduled = false
+let preloaderDoneAt = 0
+
+function startWorksReveal() {
+  const items = document.querySelectorAll('.scroll-animated-from-right')
+  if (!items.length) return
+  worksReady.value = true
+  observer = new IntersectionObserver(
+    (entries) => {
+      let step = 0
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          const el = entry.target
+          el.style.animationDelay = `${step * 260}ms`
+          el.classList.add('revealed')
+          step++
+          observer.unobserve(el)
+        }
+      })
+    },
+    { threshold: 0.3 }
+  )
+  items.forEach((el) => observer.observe(el))
+}
+
+function tryRevealWorks() {
+  if (revealScheduled || !pageLoaded || !leftAnimationsDone) return
+  revealScheduled = true
+  // 左侧动画完成后再稍作停顿，让左右入场节奏更有层次
+  const wait = Math.max(120, preloaderDoneAt - Date.now()) + 200
+  timers.push(setTimeout(startWorksReveal, wait))
+}
+
+function handlePageLoaded() {
+  preloaderHide.value = true
+  pageLoaded = true
+  // 预加载收起过渡：0.1s 延迟 + 0.4s 收起
+  preloaderDoneAt = Date.now() + 500
+  tryRevealWorks()
 }
 
 onMounted(() => {
   if (document.readyState === 'complete') {
-    preloaderHide.value = true
+    handlePageLoaded()
   } else {
-    window.addEventListener('load', () => { preloaderHide.value = true }, { once: true })
+    window.addEventListener('load', handlePageLoaded, { once: true })
   }
 
   timers.push(setTimeout(() => {
@@ -144,16 +206,21 @@ onMounted(() => {
       const delay = parseInt(el.getAttribute('data-animation-delay') || '0')
       timers.push(setTimeout(() => {
         el.classList.add('run-animation')
-      }, 700 + delay))
+      }, delay))
     })
-  }, 700))
+  }, 200))
+
+  // 左侧动画：200ms 启动 + 300ms 延迟 + 500ms 过渡，结束后再通知右侧入场
+  timers.push(setTimeout(() => {
+    leftAnimationsDone = true
+    tryRevealWorks()
+  }, 1050))
 
   timers.push(setTimeout(() => {
     const lines = 
       [
-        '从前我写代码，现在我描述代码',
-        '从古法编程到许愿式编程（Vibe Coding）',
-        '一路见证前端的进化.....',
+        '以前用 Ctrl+C / V 缝合代码',
+        '现在靠 Prompt 许愿编程...'
       ]
     let lineIdx = 0
     let charIdx = 0
@@ -161,25 +228,38 @@ onMounted(() => {
     const typeNext = () => {
       if (lineIdx >= lines.length) return
       if (charIdx < lines[lineIdx].length) {
+        // 换行和下一行首字符一起写入，避免尾部单独出现 <br> 把光标挤到空行再回弹
+        if (charIdx === 0 && lineIdx > 0) {
+          typewriterText.value += '<br>'
+        }
         typewriterText.value += lines[lineIdx][charIdx]
         charIdx++
         timers.push(setTimeout(typeNext, 80 + Math.random() * 40))
       } else {
-        if (lineIdx < lines.length - 1) {
-          typewriterText.value += '<br>'
-        }
         lineIdx++
         charIdx = 0
         timers.push(setTimeout(typeNext, 500))
       }
     }
     typeNext()
-  }, 1000))
+  }, 550))
 
   const isDesktop = window.innerWidth >= 768
   if (isDesktop) {
     mouseMoveHandler = useThrottleFn((e) => {
-      hoverClass.value = e.clientX >= window.innerWidth / 2 ? 'hover-right' : ''
+      const split = window.innerWidth / 2
+      const x = e.clientX
+      const current = hoverClass.value
+
+      // 在分界线附近留出缓冲带，避免鼠标轻微晃动导致左右栏反复切换
+      const HYSTERESIS = 56
+      if (!current) {
+        hoverClass.value = x < split ? 'hover-left' : 'hover-right'
+      } else if (current === 'hover-left' && x > split + HYSTERESIS) {
+        hoverClass.value = 'hover-right'
+      } else if (current === 'hover-right' && x < split - HYSTERESIS) {
+        hoverClass.value = 'hover-left'
+      }
     }, 100)
     mouseLeaveHandler = () => {
       hoverClass.value = ''
@@ -188,25 +268,18 @@ onMounted(() => {
     document.documentElement.addEventListener('mouseleave', mouseLeaveHandler)
   }
 
-  observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('revealed')
-          observer.unobserve(entry.target)
-        }
-      })
-    },
-    { threshold: 0.3 }
-  )
-
   window.addEventListener('resize', breakpointHandler)
 
-  nextTick(() => {
-    document.querySelectorAll('.scroll-animated-from-right').forEach((el) => {
-      observer.observe(el)
+  scrollHandler = () => {
+    if (scrollRaf) return
+    scrollRaf = requestAnimationFrame(() => {
+      scrollRaf = 0
+      updateCardScale()
     })
-  })
+  }
+  window.addEventListener('scroll', scrollHandler, { passive: true })
+  window.addEventListener('resize', scrollHandler, { passive: true })
+  updateCardScale()
 })
 
 onUnmounted(() => {
@@ -221,6 +294,11 @@ onUnmounted(() => {
     observer.disconnect()
   }
   window.removeEventListener('resize', breakpointHandler)
+  if (scrollHandler) {
+    window.removeEventListener('scroll', scrollHandler)
+    window.removeEventListener('resize', scrollHandler)
+  }
+  if (scrollRaf) cancelAnimationFrame(scrollRaf)
 })
 </script>
 
@@ -232,49 +310,30 @@ onUnmounted(() => {
 
     <IframeModal :visible="showTerminal" src="https://jiangwen.site/terminal-portfolio/" @close="showTerminal = false" />
 
-    <div class="image-container">
-      <div class="background-img"></div>
-    </div>
+    <!-- 左侧：第一屏内容 -->
+    <aside id="intro" class="intro-panel">
+      <div class="vertical-decor" aria-hidden="true">
+        <span class="decor-line"></span>
+        <span class="decor-text">JiangWen · Front-end Engineer · Portfolio</span>
+      </div>
+      <div class="container-mid">
+        <div class="animation-container animation-fade-down cursor-pointer code-wrap" data-animation-delay="300" @click="handleCodeCardClick">
+          <CodeCard :code="aboutCode" />
+        </div>
+        <div class="animation-container animation-fade-left" data-animation-delay="300">
+          <p class="subline">
+            <span class="subline-divider" aria-hidden="true"></span>
+            <span v-html="typewriterText"></span
+            ><span class="typewriter-cursor">|</span>
+          </p>
+        </div>
+      </div>
+    </aside>
 
+    <!-- 右侧：第三屏「我的作品」 -->
     <div class="content-area">
       <div class="content-area-inner">
-        <section id="intro">
-          <div class="container-mid">
-            <div class="animation-container animation-fade-down cursor-pointer" data-animation-delay="300" @click="handleCodeCardClick">
-              <CodeCard/>
-            </div>
-            <div class="animation-container animation-fade-left" data-animation-delay="300">
-              <p class="subline">
-                <span v-html="typewriterText"></span
-                ><span class="typewriter-cursor">|</span>
-              </p>
-            </div>
-
-            <div class="animation-container animation-fade-up" data-animation-delay="600">
-              <a
-                href="#work"
-                @click="smoothScroll($event, '#work')"
-                class="btn-more"
-              >
-                个人作品集
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-              </a>
-            </div>
-          </div>
-        </section>
-
-        <section id="service">
-          <ul class="services-list">
-            <li v-for="s in services" :key="s.label" class="scroll-animated-from-right">
-              <span class="icon-circle"
-                ><el-icon :size="24"><component :is="s.icon" /></el-icon></span
-              >{{ s.label }}
-            </li>
-          </ul>
-        </section>
-
         <section id="work">
-          <h3 class="headline scroll-animated-from-right">我的作品</h3>
           <div class="showcase">
             <div v-for="item in works" :key="item.title" class="item scroll-animated-from-right" v-hover3d>
               <div class="work-link" @click="handleWorkClick(item)">
@@ -296,18 +355,13 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
-        </section>
-
-        <section id="contact">
-          <h3 class="headline scroll-animated-from-right">联系我</h3>
-          <ul class="contact-list">
-            <li class="scroll-animated-from-right">
-              <el-icon><Iphone /></el-icon>{{ contactInfo.phone }}
-            </li>
-            <li class="scroll-animated-from-right">
-              <el-icon><Message /></el-icon>{{ contactInfo.email }}
-            </li>
-          </ul>
+          <div class="works-title" :class="{ 'is-visible': worksReady }">
+            <div class="works-title-inner">
+              <span class="title-line"></span>
+              <h3 class="headline">我的作品</h3>
+              <span class="title-line"></span>
+            </div>
+          </div>
         </section>
       </div>
     </div>
@@ -315,6 +369,11 @@ onUnmounted(() => {
 </template>
 
 <style scoped lang="scss">
+:global(body) {
+  margin: 0;
+  padding: 0;
+}
+
 .home {
   --font-primary: 'Arapey', serif;
   --font-heading: 'Abril Fatface', cursive;
@@ -326,6 +385,7 @@ onUnmounted(() => {
   font-family: var(--font-primary);
   font-weight: 300;
   color: var(--color-black);
+  background: var(--color-white);
   -webkit-font-smoothing: antialiased;
 
   h1,
@@ -367,7 +427,7 @@ onUnmounted(() => {
 
   &.hide-preloader {
     height: 0;
-    transition: 0.7s ease 0.3s;
+    transition: 0.4s ease 0.1s;
 
     .spinner {
       opacity: 0;
@@ -400,120 +460,164 @@ onUnmounted(() => {
   }
 }
 
-/* 图片容器（左侧） */
-.image-container {
+/* 左侧：第一屏（固定，黑底白字与右侧形成对比） */
+.intro-panel {
   position: fixed;
   z-index: 10;
   top: 0;
   left: 0;
   width: 50%;
-  height: 100%;
-
-  .background-img {
-    position: absolute;
-    z-index: 1;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: url(../assets/img/background.webp) no-repeat top / cover;
-  }
-}
-
-/* 内容区域（右侧） */
-.content-area {
-  position: relative;
-  left: 0;
-  width: 100%;
-
-  .content-area-inner {
-    position: relative;
-    left: 50%;
-    width: 50%;
-    padding: 0 20px;
-    box-sizing: border-box;
-    overflow-x: hidden;
-
-    section {
-      max-width: 530px;
-      min-height: 100vh;
-      margin: 0 auto 18vh auto;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-
-      &:last-child {
-        margin-bottom: 10vh;
-      }
-
-      h3.headline {
-        margin-bottom: 1.2em;
-      }
-    }
-  }
-}
-
-/* 介绍 */
-#intro {
-  position: relative;
+  height: 100vh;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: space-evenly;
-  .container-mid {
-    position: relative;
-    width: 100%;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0;
+  overflow: hidden;
+  background-color: #0b0b0c;
+  color: var(--color-white);
+  transition: width 0.5s ease;
+
+  .vertical-decor {
+    position: absolute;
+    left: clamp(18px, 2.4vw, 36px);
+    top: 50%;
+    transform: translateY(-50%);
     display: flex;
     flex-direction: column;
     align-items: center;
+    gap: 16px;
+    z-index: 3;
+    pointer-events: none;
+
+    .decor-line {
+      width: 1px;
+      height: 56px;
+      background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.35));
+    }
+
+    .decor-text {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      white-space: nowrap;
+      font-family: var(--font-primary);
+      font-size: 13px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.4);
+    }
+  }
+
+  .container-mid {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+
+    .code-wrap {
+      width: 100%;
+      height: 100%;
+      flex: 1;
+      min-height: 0;
+
+      :deep(.card) {
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        border: none;
+        border-radius: 0;
+        box-shadow: none !important;
+        transform: none !important;
+        transition: none;
+      }
+
+      :deep(.mac-window) {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        border-radius: 0;
+        font-size: 14px;
+        background-color: #15151f;
+        transition: background-color 0.3s ease;
+      }
+
+      :deep(.title-bar) {
+        flex-shrink: 0;
+        padding: 14px 20px;
+        background: rgba(255, 255, 255, 0.03);
+        cursor: pointer;
+        transition: background 0.2s ease;
+
+        &:hover {
+          background: rgba(255, 255, 255, 0.07);
+        }
+      }
+
+      :deep(.code-body) {
+        flex: 1;
+        min-height: 0;
+        aspect-ratio: auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px clamp(28px, 4vw, 56px) 150px;
+        overflow: auto;
+      }
+
+      :deep(.code-body pre) {
+        font-size: 14px;
+        line-height: 1.9;
+      }
+    }
 
     p.subline {
-      font-size: min(4vw, 24px);
-      line-height: 1.6em;
-      margin-top: 2em;
-      margin-bottom: 2.2em;
-      position: relative;
-      padding: 0 1.8em;
-      min-height: 7em;
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: clamp(28px, 7vh, 64px);
+      z-index: 2;
+      box-sizing: border-box;
+      font-size: min(2.8vw, 19px);
+      line-height: 1.7em;
+      margin: 0;
+      padding: 0 clamp(52px, 4vw, 72px);
+      text-align: center;
+      color: var(--color-white);
+
+      .subline-divider {
+        position: absolute;
+        top: -24px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 34px;
+        height: 1px;
+        background: rgba(255, 255, 255, 0.28);
+      }
+
+      &::before,
+      &::after {
+        font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
+        font-size: 2.1em;
+        font-weight: 700;
+        line-height: 0;
+        color: rgba(255, 255, 255, 0.46);
+        vertical-align: -0.14em;
+      }
 
       &::before {
         content: '\201C';
+        margin-right: 0.04em;
       }
 
       &::after {
         content: '\201D';
+        margin-left: 0.04em;
       }
     }
 
-    .btn-more {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--color-black);
-      font-size: 18px;
-      padding: 14px 40px;
-      border: 1px solid var(--color-black);
-      border-radius: 100px;
-      background: transparent;
-      transition: all 0.3s ease;
-
-      svg {
-        transition: transform 0.3s ease;
-      }
-
-      &:hover {
-        background: var(--color-black);
-        color: var(--color-white);
-
-        svg {
-          animation: btn-more-bounce 1s ease infinite;
-        }
-      }
-
-      &:active {
-        transform: scale(0.95);
-      }
-    }
   }
 }
 
@@ -565,7 +669,7 @@ onUnmounted(() => {
 .typewriter-cursor {
   display: inline-block;
   margin-left: 2px;
-  color: var(--color-black);
+  color: var(--color-white);
   animation: cursor-blink 0.8s step-end infinite;
 }
 
@@ -579,62 +683,124 @@ onUnmounted(() => {
   }
 }
 
-/* 服务 */
-#service .services-list {
-  margin-bottom: 0;
-  padding: 0;
-  list-style: none;
+/* 右侧内容区域 */
+.content-area {
+  position: relative;
+  margin-left: 50%;
+  width: 50%;
+  box-sizing: border-box;
+  background-color: #fff;
+  background-image:
+    linear-gradient(to right, rgba(0, 0, 0, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+  transition:
+    margin-left 0.5s ease,
+    width 0.5s ease,
+    background-color 0.5s ease;
 
-  li {
-    font-size: var(--fs-lg);
-    line-height: 3.4em;
-    cursor: pointer;
-    transition: transform 0.25s ease;
+  .content-area-inner {
+    position: relative;
+    width: 100%;
+    padding: 0 clamp(24px, 3vw, 48px);
+    box-sizing: border-box;
 
-    &:hover {
-      transform: translateX(6px);
-
-      .el-icon {
-        animation: service-icon-bounce 0.4s ease;
-      }
-    }
-
-    .icon-circle {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 3em;
-      height: 3em;
-      margin-right: 1.5em;
-      border-radius: 100px;
-      background: var(--color-dark);
-      flex-shrink: 0;
-      vertical-align: middle;
-
-      .el-icon {
-        font-size: var(--fs-lg);
-        color: var(--color-white);
-      }
+    section {
+      max-width: 530px;
+      margin: 0 auto;
     }
   }
 }
 
-@keyframes service-icon-bounce {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.2); }
-  100% { transform: scale(1); }
+/* 作品 */
+#work {
+  min-height: 100vh;
+  max-width: 576px;
+  margin: 0 auto;
+  padding: 80px 0 40px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: clamp(36px, 4.2vw, 60px);
+  align-items: stretch;
+
+  .works-title {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+
+    .works-title-inner {
+      position: sticky;
+      top: 50vh;
+      transform: translateY(calc(-50% + 10px));
+      opacity: 0;
+      transition:
+        opacity 0.5s ease,
+        transform 0.5s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    &.is-visible .works-title-inner {
+      opacity: 1;
+      transform: translateY(-50%);
+    }
+
+    .title-line {
+      width: 1px;
+      height: 42px;
+      flex-shrink: 0;
+
+      &:first-child {
+        background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.2));
+      }
+
+      &:last-child {
+        background: linear-gradient(to bottom, rgba(0, 0, 0, 0.2), transparent);
+      }
+    }
+
+    h3.headline {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.42em;
+      line-height: 1;
+      color: rgba(0, 0, 0, 0.45);
+      margin: 0;
+      padding: 0;
+      white-space: nowrap;
+    }
+  }
 }
 
-/* 作品 */
 #work .showcase .item {
   position: relative;
   overflow: hidden;
   width: 100%;
-  height: min(53.333vw, 240px);
-  margin-bottom: 6vh;
+  height: min(49vw, 220px);
+  margin-bottom: 5.5vh;
   cursor: pointer;
   border-radius: var(--fs-lg);
   background: var(--color-dark);
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  transform-origin: center center;
+  scale: var(--card-scale, 1);
+  transition:
+    box-shadow 0.35s ease,
+    transform 0.35s ease;
+
+  &:hover {
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.16);
+
+    .background-image {
+      transform: scale(1.04);
+    }
+  }
 
   &:last-child {
     margin-bottom: 0;
@@ -647,10 +813,14 @@ onUnmounted(() => {
     left: 0;
     width: 100%;
     height: 100%;
-    clip-path: inset(0 100% 0 0);
-    transition: clip-path 0.25s ease;
     color: var(--color-white);
-    background: var(--color-overlay);
+    background: linear-gradient(
+      to top,
+      rgba(0, 0, 0, 0.72) 0%,
+      rgba(0, 0, 0, 0.26) 45%,
+      rgba(0, 0, 0, 0) 72%
+    );
+    transition: background 0.3s ease;
 
     .container-mid {
       position: absolute;
@@ -662,37 +832,57 @@ onUnmounted(() => {
       box-sizing: border-box;
 
       h5 {
-        transform: translateX(4vh);
-        opacity: 0;
         color: var(--color-white);
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
       }
 
       p {
         position: relative;
-        transform: translateX(4vh);
         letter-spacing: 0.025em;
-        opacity: 0;
         font-size: min(4vw, 16px);
+        opacity: 0.88;
+        text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
       }
     }
   }
 
   &:hover {
     .info {
-      clip-path: inset(0 0 0 0);
+      background: var(--color-overlay);
     }
+  }
 
-    .info .container-mid h5 {
-      transition: 0.2s ease 0.2s;
-      transform: translateX(0);
-      opacity: 1;
-    }
+  .work-link {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    overflow: hidden;
 
-    .info .container-mid p {
-      transition: 0.2s ease 0.3s;
-      transform: translateX(0);
-      opacity: 1;
+    &::after {
+      content: '';
+      position: absolute;
+      z-index: 50;
+      top: 0;
+      left: 0;
+      width: 55%;
+      height: 100%;
+      pointer-events: none;
+      background: linear-gradient(
+        105deg,
+        transparent 20%,
+        rgba(255, 255, 255, 0.1) 38%,
+        rgba(255, 255, 255, 0.38) 50%,
+        rgba(255, 255, 255, 0.1) 62%,
+        transparent 80%
+      );
+      transform: translateX(-180%) skewX(-18deg);
     }
+  }
+
+  &:hover .work-link::after {
+    transform: translateX(300%) skewX(-18deg);
+    transition: transform 0.85s ease;
   }
 
   .background-image {
@@ -704,6 +894,7 @@ onUnmounted(() => {
     background-repeat: no-repeat;
     background-position: center;
     background-size: cover;
+    transition: transform 0.6s ease;
   }
 
   .device-badges {
@@ -728,184 +919,186 @@ onUnmounted(() => {
       background: rgba(0, 0, 0, 0.45);
       backdrop-filter: blur(4px);
     }
-
   }
 }
 
 /* 滚动显现 */
+@keyframes card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(56px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .scroll-animated-from-right {
-  transform: translateX(20vh);
   opacity: 0;
-  transition:
-    transform 0.6s ease,
-    opacity 0.6s ease;
 
   &.revealed {
-    transform: translateX(0);
     opacity: 1;
+    animation: card-rise 0.75s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
   }
 }
 
-/* 联系 */
-#contact .contact-list {
-  margin-top: 3em;
-  margin-bottom: 3.4em;
-  padding: 0;
-  list-style: none;
+/* 鼠标移到左侧：左栏展开并略微提亮，右栏收缩 */
+.hover-left {
+  .intro-panel {
+    width: 65%;
+    background-color: #141419;
 
-  li {
-    font-size: var(--fs-lg);
-    line-height: 2.4em;
+    .code-wrap :deep(.mac-window) {
+      background-color: #1c1c2a;
+    }
 
-    .el-icon {
-      line-height: 1.2em;
-      width: 1.2em;
-      height: 1.2em;
-      margin-right: 1em;
-      text-align: center;
-      border-radius: 100px;
+    .code-wrap :deep(.title-bar) {
+      background: rgba(255, 255, 255, 0.07);
     }
   }
-}
 
-/* 悬停分割效果 */
-.image-container {
-  transition: width 0.4s ease;
-}
-
-.content-area .content-area-inner {
-  transition:
-    left 0.4s ease,
-    width 0.4s ease;
-}
-
-.hover-right {
-  .image-container {
+  .content-area {
+    margin-left: 65%;
     width: 35%;
   }
+}
 
-  .content-area .content-area-inner {
-    left: 35%;
+/* 鼠标移到右侧：左栏收缩，右栏展开 */
+.hover-right {
+  .intro-panel {
+    width: 35%;
+
+    .code-wrap :deep(.code-body) {
+      padding-left: 32px;
+      padding-right: 24px;
+    }
+  }
+
+  .content-area {
+    margin-left: 35%;
     width: 65%;
+  }
+}
+
+/* 平板尺寸：左侧代码卡片缩小字号避免溢出 */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .intro-panel {
+    padding: 24px;
+
+    .container-mid .code-wrap :deep(.mac-window) {
+      font-size: 11px;
+    }
+
+    .vertical-decor {
+      left: 10px;
+
+      .decor-text {
+        font-size: 11px;
+      }
+    }
   }
 }
 
 /* 移动端样式 */
 @media (max-width: 767px) {
-  .home {
-    color: var(--color-white);
-
-    h3 {
-      color: var(--color-white);
-    }
-
-    &::before {
-      content: '';
-      position: fixed;
-      z-index: -2;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: url(../assets/img/background.webp) no-repeat center / cover;
-    }
-
-    &::after {
-      content: '';
-      position: fixed;
-      z-index: -1;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(0, 0, 0, 0.6);
-    }
-
-  }
-
-  .image-container {
-    display: none;
-  }
-
-  .content-area .content-area-inner {
-    left: 0;
+  .intro-panel {
+    position: relative;
     width: 100%;
-    padding: 0 20px;
+    height: 100vh;
+    min-height: 100vh;
+    padding: 0;
+    overflow: hidden;
 
-    section {
-      max-width: 530px;
-      margin: 0 auto;
-      flex-direction: column;
-      justify-content: center;
-      background: rgba(0, 0, 0, 0.45);
-      backdrop-filter: blur(4px);
-      border-radius: var(--fs-lg);
-      margin-bottom: 4vh;
-      min-height: auto;
-      padding: min(10.667vw, 48px) var(--fs-lg);
-      border: 1px solid #2d2d2d;
-      margin-top: 4vh;
-      min-height: 30vh;
+    .vertical-decor {
+      display: none;
     }
 
-    section h3.headline {
-      margin-bottom: 1em;
-      margin-top: 0;
+    .container-mid {
+      max-width: none;
+      height: 100%;
+
+      .code-wrap :deep(.card) {
+        width: 100%;
+        height: 100%;
+      }
+
+      .code-wrap :deep(.mac-window) {
+        font-size: 11.5px;
+      }
+
+      .code-wrap :deep(.code-body) {
+        padding: 28px 16px 150px;
+      }
+
+      p.subline {
+        font-size: min(4.6vw, 24px);
+        line-height: 1.6em;
+        margin: 0;
+        padding: 0 28px;
+        bottom: 28px;
+
+        &::before,
+        &::after {
+          font-size: 1.7em;
+        }
+      }
     }
   }
 
-  #intro .container-mid {
+  .content-area {
+    margin-left: 0;
+    width: 100%;
+
+    .content-area-inner {
+      padding: 0 20px;
+    }
+  }
+
+  #work {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 60vh;
+    max-width: 530px;
+    min-height: auto;
+    padding: 24px 0 48px;
 
-    p.subline {
-      line-height: 1.6em;
-      margin-top: 1.5em;
-      margin-bottom: 1.8em;
-    }
+    .works-title {
+      order: -1;
+      justify-content: flex-start;
+      margin-bottom: 1.2em;
 
-    .btn-more {
-      padding: 12px 32px;
-      border-color: var(--color-white);
-      color: var(--color-white);
-      font-size: 4vw;
-
-      &:hover {
-        background: var(--color-white);
-        color: var(--color-dark);
+      .works-title-inner {
+        position: static;
+        transform: translateY(8px);
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
       }
 
-      &:active {
-        transform: scale(0.95);
+      &.is-visible .works-title-inner {
+        transform: translateY(0);
       }
-    }
-  }
 
-  .typewriter-cursor {
-    color: var(--color-white);
-  }
+      .title-line {
+        width: 28px;
+        height: 1px;
 
-  #service .services-list li {
-    line-height: 3em;
-    display: flex;
-    align-items: center;
-    cursor: pointer;
-    transition: transform 0.25s ease;
+        &:first-child {
+          background: linear-gradient(to right, transparent, rgba(0, 0, 0, 0.2));
+        }
 
-    &:hover {
-      transform: translateX(4px);
-    }
+        &:last-child {
+          background: linear-gradient(to right, rgba(0, 0, 0, 0.2), transparent);
+        }
+      }
 
-    .icon-circle {
-      width: 2.8em;
-      height: 2.8em;
-      margin-right: 1em;
-
-      .el-icon {
-        font-size: 1.3em;
+      h3.headline {
+        writing-mode: horizontal-tb;
+        text-orientation: mixed;
+        font-size: 15px;
+        letter-spacing: 0.18em;
+        line-height: normal;
+        color: rgba(0, 0, 0, 0.45);
       }
     }
   }
@@ -927,6 +1120,8 @@ onUnmounted(() => {
       bottom: 0;
       left: 0;
       width: 100%;
+      display: flex;
+      align-items: flex-end;
       clip-path: none;
       background: linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, transparent 60%);
       padding: var(--fs-lg) var(--fs-lg) min(4vw, 18px);
@@ -935,10 +1130,12 @@ onUnmounted(() => {
       .container-mid {
         position: relative;
         top: 0;
+        width: 100%;
         padding: 0;
         transform: none;
 
         h5 {
+          margin-bottom: 4px;
           transform: none;
           opacity: 1;
         }
@@ -955,28 +1152,5 @@ onUnmounted(() => {
       }
     }
   }
-
-  #contact .contact-list {
-    margin-top: 2em;
-    margin-bottom: 2em;
-
-    li {
-      line-height: 2.2em;
-      display: flex;
-      align-items: center;
-
-      .el-icon {
-        width: 1.2em;
-        margin-right: 0.8em;
-      }
-    }
-  }
 }
-
-@keyframes btn-more-bounce {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(4px); }
-}
-
-
 </style>
