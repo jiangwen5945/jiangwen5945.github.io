@@ -116,7 +116,7 @@ const works = [
     title: 'my-blog',
     desc: '个人博客',
     img: `${baseUrl}img/work/item-2.webp`,
-    url: 'https://jiangwen.site/blog',
+    url: 'https://blog.jiangwen.site',
     platforms: ['pc', 'app'],
     tags: ['内容展示', '个人博客', '阅读体验']
   },
@@ -472,7 +472,7 @@ onUnmounted(() => {
       <div class="content-area-inner">
         <section id="work">
           <div class="showcase">
-            <div v-for="(item, index) in works" :key="item.title" class="item scroll-animated-from-right" v-hover3d>
+            <div v-for="item in works" :key="item.title" class="item scroll-animated-from-right" v-hover3d>
               <a
                 class="work-link"
                 :href="item.url"
@@ -480,7 +480,6 @@ onUnmounted(() => {
                 @click.prevent="handleWorkClick(item)"
               >
                 <div class="info">
-                  <span class="item-index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
                   <div class="container-mid">
                     <h5>{{ item.title }}</h5>
                     <p>{{ item.desc }}</p>
@@ -615,12 +614,13 @@ onUnmounted(() => {
   background: var(--color-white);
 
   &.hide-preloader {
-    height: 0;
-    transition: 0.4s ease 0.1s;
+    transform: translateY(100%);
+    pointer-events: none;
+    transition: transform 0.4s ease 0.1s;
 
     .spinner {
       opacity: 0;
-      transition: 0.3s ease;
+      transition: opacity 0.3s ease;
     }
   }
 
@@ -1211,24 +1211,12 @@ onUnmounted(() => {
     );
     transition: background 0.3s ease;
 
-    .item-index {
-      position: absolute;
-      top: 14px;
-      left: 16px;
-      font-family: var(--font-primary);
-      font-size: 11px;
-      letter-spacing: 0.16em;
-      line-height: 1;
-      color: rgba(255, 255, 255, 0.72);
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
-    }
-
     .container-mid {
       position: absolute;
       top: 50%;
       left: 0;
       width: 100%;
-      padding: 0 min(16vw, 72px);
+      padding: 0 min(16vw, 30px);
       transform: translateY(-50%);
       box-sizing: border-box;
 
@@ -1587,12 +1575,6 @@ onUnmounted(() => {
             font-size: 9px;
           }
         }
-      }
-
-      .item-index {
-        top: 10px;
-        left: 12px;
-        font-size: 10px;
       }
 
       .item-cta {

@@ -1,6 +1,13 @@
 <script setup>
 import { computed } from 'vue'
-import hljs from 'highlight.js'
+import hljs from 'highlight.js/lib/core'
+import javascript from 'highlight.js/lib/languages/javascript'
+import css from 'highlight.js/lib/languages/css'
+import xml from 'highlight.js/lib/languages/xml'
+
+hljs.registerLanguage('javascript', javascript)
+hljs.registerLanguage('css', css)
+hljs.registerLanguage('xml', xml)
 
 const defaultCode = `const developer = {
   name: 'jiangwen',
@@ -29,11 +36,14 @@ const props = defineProps({
   }
 })
 
+const escapeHtml = (str) =>
+  str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
 const highlightedCode = computed(() => {
   if (hljs.getLanguage(props.language)) {
     return hljs.highlight(props.code, { language: props.language }).value
   }
-  return hljs.highlightAuto(props.code).value
+  return escapeHtml(props.code)
 })
 </script>
 
