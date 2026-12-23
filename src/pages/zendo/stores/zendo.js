@@ -1,6 +1,21 @@
 import { defineStore } from 'pinia'
 import menus from '../router/menus'
-import { supabase } from '../utils/supabase'
+// 暂时使用模拟登录，注释 Supabase 真实登录
+// import { supabase } from '../utils/supabase'
+
+const MOCK_USER_KEY = 'zendo_mock_user'
+
+function createMockUser(email) {
+  const localPart = email?.split('@')[0] || '用户'
+  return {
+    id: 'mock-user-001',
+    email,
+    user_metadata: {
+      nickname: email === 'guest@example.com' ? '访客' : localPart,
+      avatar_url: '',
+    },
+  }
+}
 
 let iconMap = {
   css: 'MagicStick',
@@ -91,9 +106,20 @@ export const useZendoStore = defineStore('zendo', {
     },
 
     async initSession() {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (session?.user) {
-        this.setSession(session.user)
+      // ===== Supabase 真实登录（暂时注释）=====
+      // const { data: { session } } = await supabase.auth.getSession()
+      // if (session?.user) {
+      //   this.setSession(session.user)
+      // }
+
+      // ===== 模拟登录：读取本地保存的模拟用户 =====
+      try {
+        const saved = localStorage.getItem(MOCK_USER_KEY)
+        if (saved) {
+          this.setSession(JSON.parse(saved))
+        }
+      } catch {
+        localStorage.removeItem(MOCK_USER_KEY)
       }
       this.sessionReady = true
     },
@@ -116,29 +142,41 @@ export const useZendoStore = defineStore('zendo', {
     },
 
     async login(email, password) {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
-      if (error) throw error
-      this.setSession(data.user)
+      // ===== Supabase 真实登录（暂时注释）=====
+      // const { data, error } = await supabase.auth.signInWithPassword({
+      //   email,
+      //   password,
+      // })
+      // if (error) throw error
+      // this.setSession(data.user)
+
+      // ===== 模拟登录：任意邮箱和密码均可登录 =====
+      if (!email || !password) {
+        throw new Error('请输入邮箱和密码')
+      }
+      const mockUser = createMockUser(email)
+      localStorage.setItem(MOCK_USER_KEY, JSON.stringify(mockUser))
+      this.setSession(mockUser)
     },
 
     async logout() {
-      await supabase.auth.signOut()
-      this.userInfo = null
-      this.sessionReady = false
+      // ===== Supabase 真实退出（暂时注释）=====
+      // await supabase.auth.signOut()
+      localStorage.removeItem(MOCK_USER_KEY)
+      this.setSession(null)
+      this.sessionReady = true
     },
 
     setupAuthListener() {
-      supabase.auth.onAuthStateChange((event, session) => {
-        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-          this.setSession(session?.user || null)
-        } else if (event === 'SIGNED_OUT') {
-          this.userInfo = null
-          this.sessionReady = false
-        }
-      })
+      // ===== Supabase 登录状态监听（暂时注释）=====
+      // supabase.auth.onAuthStateChange((event, session) => {
+      //   if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+      //     this.setSession(session?.user || null)
+      //   } else if (event === 'SIGNED_OUT') {
+      //     this.userInfo = null
+      //     this.sessionReady = false
+      //   }
+      // })
     }
   }
 })
