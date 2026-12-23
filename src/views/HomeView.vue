@@ -487,10 +487,6 @@ onUnmounted(() => {
                       <span v-for="tag in item.tags" :key="tag">{{ tag }}</span>
                     </div>
                   </div>
-                  <span class="item-cta">
-                    查看项目
-                    <span class="item-cta-arrow" aria-hidden="true">↗</span>
-                  </span>
                 </div>
                 <div
                   class="background-image"
@@ -1181,10 +1177,6 @@ onUnmounted(() => {
       background: var(--color-overlay);
     }
 
-    .item-cta-arrow {
-      transform: translate(2px, -2px);
-    }
-
     .work-link::after {
       transform: translateX(300%) skewX(-18deg);
       transition: transform 0.85s ease;
@@ -1252,26 +1244,6 @@ onUnmounted(() => {
           color: rgba(255, 255, 255, 0.86);
           backdrop-filter: blur(4px);
         }
-      }
-    }
-
-    .item-cta {
-      position: absolute;
-      right: 16px;
-      bottom: 14px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-family: var(--font-primary);
-      font-size: 11px;
-      letter-spacing: 0.06em;
-      line-height: 1;
-      color: rgba(255, 255, 255, 0.86);
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
-
-      .item-cta-arrow {
-        display: inline-block;
-        transition: transform 0.25s ease;
       }
     }
   }
@@ -1575,12 +1547,6 @@ onUnmounted(() => {
             font-size: 9px;
           }
         }
-      }
-
-      .item-cta {
-        right: 14px;
-        bottom: 12px;
-        font-size: 10px;
       }
     }
   }
