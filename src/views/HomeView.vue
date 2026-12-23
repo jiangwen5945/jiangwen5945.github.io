@@ -203,7 +203,7 @@ function handleWorkClick(item) {
 
 function handleCodeCardClick() {
   if (isMobile.value) {
-    window.open('https://jiangwen.site/terminal-portfolio/', '_blank')
+    window.open('https://jiangwen5945.github.io/terminal-portfolio/', '_blank')
   } else {
     showTerminal.value = true
   }
@@ -416,7 +416,7 @@ onUnmounted(() => {
 
     <IframeModal
       :visible="showTerminal"
-      src="https://jiangwen.site/terminal-portfolio/"
+      src="https://jiangwen5945.github.io/terminal-portfolio/"
       @close="showTerminal = false"
     />
 
