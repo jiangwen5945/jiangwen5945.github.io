@@ -5,9 +5,13 @@
     <link rel="icon" href="/favicon.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Portfolio</title>
-    <script type="module" crossorigin src="/assets/index-CoUc8hAX.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/index-DT8XPyZT.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-BLyDKWbT.css">
+    <!-- 首屏作品图预加载：卡片入场动画开始时图片已解码，避免闪白 -->
+    <link rel="preload" as="image" href="/img/work/item-1.webp" fetchpriority="high">
+    <link rel="preload" as="image" href="/img/work/item-2.webp">
+    <link rel="preload" as="image" href="/img/work/item-4.webp">
+    <script type="module" crossorigin src="/assets/index-C5yXFFwn.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/index-CHjQyvC8.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-TYb-2s07.css">
   </head>
   <body>
     <div id="app"></div>
