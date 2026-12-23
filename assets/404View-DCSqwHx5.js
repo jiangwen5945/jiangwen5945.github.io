@@ -1,0 +1,1 @@
+import{_ as o,b as s,d as t,o as a}from"./index-D1oAm5Fc.js";const c={},n={class:"container"};function _(r,e){return a(),s("div",n,e[0]||(e[0]=[t("div",{class:"text__box one"},"给时间以生命，给岁月以文明!",-1)]))}const f=o(c,[["render",_],["__scopeId","data-v-18f25f72"]]);export{f as default};
