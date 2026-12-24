@@ -143,6 +143,14 @@ const works = [
     url: 'https://xiamao-dashboard.jiangwen.site',
     platforms: ['pc'],
     tags: ['实时数据', 'ECharts', '可视化大屏']
+  },
+  {
+    title: 'quiz',
+    desc: '前端题库练习助手',
+    img: `${baseUrl}img/work/item-6.webp`,
+    url: 'https://jiangwen5945.github.io/quiz/',
+    platforms: ['pc', 'app'],
+    tags: ['题库刷题', '纯离线', '即时解析']
   }
 ]
 
