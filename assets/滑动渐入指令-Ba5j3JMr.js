@@ -1,1 +1,0 @@
-import{_ as r,b as s,F as c,q as _,r as i,o as t,w as o,d,ak as n,t as l}from"./index-DmN3rMj8.js";const f={},p={class:"page-cell"};function v(m,u){const a=i("slide-in");return t(),s("div",p,[(t(),s(c,null,_(10,e=>o(d("div",{class:"item",key:e},[n(l(e),1)]),[[a]])),64))])}const x=r(f,[["render",v],["__scopeId","data-v-d2dd3ef9"]]);export{x as default};
