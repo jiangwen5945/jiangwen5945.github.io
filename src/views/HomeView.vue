@@ -1373,7 +1373,8 @@ onUnmounted(() => {
 .content-area {
   position: relative;
   margin-left: 35vw;
-  width: 65vw;
+  /* 用 100% 而不是 65vw：滚动条占位时 vw 会按视口宽算，右缘会多出 11~17px 导致横向滚动条 */
+  width: calc(100% - 35vw);
   box-sizing: border-box;
   background-color: #fff;
   background-image:
