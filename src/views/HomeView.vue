@@ -1908,7 +1908,7 @@ onUnmounted(() => {
       .code-wrap :deep(.code-body) {
         /* 移动端卡片即整屏，代码居中更像编辑器 */
         justify-content: center;
-        padding: 24px 16px 228px;
+        padding: 100px 16px 228px;
       }
 
       p.subline {
