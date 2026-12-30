@@ -653,7 +653,7 @@ onUnmounted(() => {
   }
 }
 
-/* 左侧：第一屏（固定，黑底白字与右侧形成对比） */
+/* 左侧：第一屏（固定，深邃暗夜蓝灰质感 + 柔和氛围光与网格，与右侧白底网格呼应） */
 .intro-panel {
   position: fixed;
   z-index: 10;
@@ -663,9 +663,73 @@ onUnmounted(() => {
   height: 100vh;
   box-sizing: border-box;
   overflow: hidden;
-  background-color: #0b0b0c;
+  background: radial-gradient(
+    ellipse 88% 72% at 50% 42%,
+    #181a28 0%,
+    #10111a 56%,
+    #0b0c12 100%
+  );
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
   color: var(--color-white);
   transition: width 0.5s ease;
+
+  /* 柔和的暗室氛围光晕（与代码高亮及右侧作品封面色系一致） */
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    inset: -18%;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        circle at 24% 22%,
+        rgba(137, 180, 250, 0.13) 0%,
+        transparent 44%
+      ),
+      radial-gradient(
+        circle at 78% 30%,
+        rgba(203, 166, 247, 0.11) 0%,
+        transparent 46%
+      ),
+      radial-gradient(
+        circle at 62% 82%,
+        rgba(137, 220, 235, 0.09) 0%,
+        transparent 48%
+      ),
+      radial-gradient(
+        circle at 28% 78%,
+        rgba(166, 227, 161, 0.06) 0%,
+        transparent 42%
+      );
+    opacity: 0.78;
+    transition: opacity 0.6s ease;
+    animation: intro-aura-drift 18s ease-in-out infinite alternate;
+  }
+
+  /* 32px 建筑细线网格（与右侧 content-area 网格镜像呼应，边缘渐隐） */
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.038) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.038) 1px, transparent 1px);
+    background-size: 32px 32px;
+    mask-image: radial-gradient(
+      ellipse 80% 74% at 50% 46%,
+      rgba(0, 0, 0, 0.9) 0%,
+      rgba(0, 0, 0, 0.35) 60%,
+      transparent 100%
+    );
+    -webkit-mask-image: radial-gradient(
+      ellipse 80% 74% at 50% 46%,
+      rgba(0, 0, 0, 0.9) 0%,
+      rgba(0, 0, 0, 0.35) 60%,
+      transparent 100%
+    );
+  }
 
   .vertical-decor {
     position: absolute;
@@ -713,6 +777,7 @@ onUnmounted(() => {
 
   .container-mid {
     position: relative;
+    z-index: 2;
     width: 100%;
     height: 100%;
     max-width: none;
@@ -748,19 +813,26 @@ onUnmounted(() => {
         height: 100%;
         border-radius: 0;
         font-size: 14px;
-        background-color: #15151f;
-        transition: background-color 0.3s ease;
+        background: radial-gradient(
+          ellipse 68% 54% at 50% 46%,
+          rgba(28, 30, 48, 0.34) 0%,
+          rgba(14, 15, 24, 0.08) 72%,
+          transparent 100%
+        );
+        transition: background 0.4s ease;
       }
 
       :deep(.title-bar) {
         flex-shrink: 0;
         padding: 14px 20px;
-        background: rgba(255, 255, 255, 0.03);
+        background: rgba(255, 255, 255, 0.035);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        backdrop-filter: blur(8px);
         cursor: pointer;
         transition: background 0.2s ease;
 
         &:hover {
-          background: rgba(255, 255, 255, 0.07);
+          background: rgba(255, 255, 255, 0.075);
         }
       }
 
@@ -1348,19 +1420,35 @@ onUnmounted(() => {
   }
 }
 
-/* 鼠标移到左侧：左栏展开并略微提亮，右栏收缩 */
+@keyframes intro-aura-drift {
+  0% {
+    transform: translate3d(-1.5%, -1%, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(1.5%, 1.5%, 0) scale(1.04);
+  }
+}
+
+/* 鼠标移到左侧：左栏展开并柔和提亮氛围光，右栏收缩 */
 .hover-left {
   --split: 65%;
 
   .intro-panel {
-    background-color: #141419;
+    &::before {
+      opacity: 1;
+    }
 
     .code-wrap :deep(.mac-window) {
-      background-color: #1c1c2a;
+      background: radial-gradient(
+        ellipse 72% 58% at 50% 46%,
+        rgba(34, 37, 60, 0.44) 0%,
+        rgba(18, 20, 32, 0.14) 72%,
+        transparent 100%
+      );
     }
 
     .code-wrap :deep(.title-bar) {
-      background: rgba(255, 255, 255, 0.07);
+      background: rgba(255, 255, 255, 0.065);
     }
   }
 }
@@ -1588,6 +1676,7 @@ onUnmounted(() => {
 /* 减少动效偏好：关闭主要动画与过渡 */
 @media (prefers-reduced-motion: reduce) {
   .intro-panel,
+  .intro-panel::before,
   .content-area,
   .animation-container,
   .item,
