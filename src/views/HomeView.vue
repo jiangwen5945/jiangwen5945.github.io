@@ -1,6 +1,5 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useThrottleFn } from '@vueuse/core'
 import CodeCard from '@/components/CodeCard.vue'
 import IframeModal from '@/components/IframeModal.vue'
 
@@ -11,6 +10,8 @@ const worksReady = ref(false)
 const showTerminal = ref(false)
 
 const typewriterText = ref('')
+const typewriterDone = ref(false)
+const workScrollProgress = ref(0)
 const QUOTE_LINES = ['以前用 Ctrl+C / V 缝合代码', '现在靠 Prompt 许愿编程']
 const isReducedMotion = () =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -170,7 +171,7 @@ const aboutCode = `const developer = {
     phone: '${contactInfo.phone}'
   },
   sayHello() {
-    return '像素对齐了，人生还在微调 🔧'
+    return '代码对齐了，人生还在微调 🔧'
   }
 }
 
@@ -186,8 +187,15 @@ function isMatched(item) {
   return item.platforms.includes(deviceType.value)
 }
 
+const SPLIT_DEFAULT = 0.5
+const SPLIT_LEFT_EXPANDED = 0.65
+const SPLIT_RIGHT_EXPANDED = 0.35
+
 const breakpointHandler = () => {
   isMobile.value = window.innerWidth < 768
+  if (isMobile.value) {
+    hoverClass.value = ''
+  }
 }
 
 function showToast(msg) {
@@ -218,6 +226,12 @@ function handleCodeCardClick() {
   }
 }
 
+function scrollToWorks() {
+  document.getElementById('work')?.scrollIntoView({
+    behavior: isReducedMotion() ? 'auto' : 'smooth'
+  })
+}
+
 async function copyEmail() {
   const email = contactInfo.email
   try {
@@ -242,21 +256,36 @@ async function copyEmail() {
 let observer = null
 let mouseMoveHandler = null
 let mouseLeaveHandler = null
+let windowMouseOutHandler = null
+let mouseMoveRaf = 0
+let lastClientX = 0
+let pointerInside = false
 let scrollRaf = 0
 let scrollHandler = null
 
-// 作品卡片滚动出入视窗时按可见比例轻微缩放
+// 作品卡片滚动出入视窗时按可见比例轻微缩放，并同步「我的作品」文字填充进度
 function updateCardScale() {
-  if (isReducedMotion()) return
+  const reducedMotion = isReducedMotion()
   const viewport = window.innerHeight
-  document.querySelectorAll('#work .showcase .item').forEach((el) => {
-    const rect = el.getBoundingClientRect()
-    const height = rect.height || 1
-    const visible = Math.max(0, Math.min(rect.bottom, viewport) - Math.max(rect.top, 0))
-    const ratio = Math.min(1, visible / height)
-    const scale = 0.8 + 0.2 * Math.min(1, ratio / 0.85)
-    el.style.setProperty('--card-scale', scale.toFixed(3))
-  })
+
+  if (!reducedMotion) {
+    document.querySelectorAll('#work .showcase .item').forEach((el) => {
+      const rect = el.getBoundingClientRect()
+      const height = rect.height || 1
+      const visible = Math.max(0, Math.min(rect.bottom, viewport) - Math.max(rect.top, 0))
+      const ratio = Math.min(1, visible / height)
+      const scale = 0.8 + 0.2 * Math.min(1, ratio / 0.85)
+      el.style.setProperty('--card-scale', scale.toFixed(3))
+    })
+  }
+
+  const workEl = document.getElementById('work')
+  if (workEl) {
+    const rect = workEl.getBoundingClientRect()
+    const scrollable = Math.max(1, rect.height - viewport)
+    const scrolled = Math.max(0, Math.min(scrollable, -rect.top))
+    workScrollProgress.value = Number((scrolled / scrollable).toFixed(4))
+  }
 }
 
 // 左右两侧入场时序：预加载结束 + 左侧动画完成后，右侧作品才依次出现
@@ -328,13 +357,17 @@ onMounted(() => {
   timers.push(setTimeout(() => {
     if (isReducedMotion()) {
       typewriterText.value = QUOTE_LINES.join('<br>')
+      typewriterDone.value = true
       return
     }
     let lineIdx = 0
     let charIdx = 0
 
     const typeNext = () => {
-      if (lineIdx >= QUOTE_LINES.length) return
+      if (lineIdx >= QUOTE_LINES.length) {
+        typewriterDone.value = true
+        return
+      }
       if (charIdx < QUOTE_LINES[lineIdx].length) {
         // 换行和下一行首字符一起写入，避免尾部单独出现 <br> 把光标挤到空行再回弹
         if (charIdx === 0 && lineIdx > 0) {
@@ -346,35 +379,59 @@ onMounted(() => {
       } else {
         lineIdx++
         charIdx = 0
+        if (lineIdx >= QUOTE_LINES.length) {
+          typewriterDone.value = true
+          return
+        }
         timers.push(setTimeout(typeNext, 500))
       }
     }
     typeNext()
   }, 350))
 
-  const isDesktop = window.innerWidth >= 768
-  if (isDesktop) {
-    mouseMoveHandler = useThrottleFn((e) => {
-      const split = window.innerWidth / 2
-      const x = e.clientX
+  mouseLeaveHandler = () => {
+    pointerInside = false
+    if (mouseMoveRaf) {
+      cancelAnimationFrame(mouseMoveRaf)
+      mouseMoveRaf = 0
+    }
+    hoverClass.value = ''
+  }
+
+  windowMouseOutHandler = (e) => {
+    if (!e.relatedTarget && !e.toElement) {
+      mouseLeaveHandler()
+    }
+  }
+
+  mouseMoveHandler = (e) => {
+    if (isMobile.value || showTerminal.value) return
+    pointerInside = true
+    lastClientX = e.clientX
+    if (mouseMoveRaf) return
+    mouseMoveRaf = requestAnimationFrame(() => {
+      mouseMoveRaf = 0
+      if (!pointerInside || isMobile.value || showTerminal.value) return
+      const width = window.innerWidth
+      if (!width) return
+      const x = lastClientX
       const current = hoverClass.value
 
-      // 在分界线附近留出缓冲带，避免鼠标轻微晃动导致左右栏反复切换
-      const HYSTERESIS = 56
+      // 按当前实际分界线判定（初始 50%，左栏展开 65%，右栏展开 35%），避免在已展开区域内移动时误触回弹
       if (!current) {
-        hoverClass.value = x < split ? 'hover-left' : 'hover-right'
-      } else if (current === 'hover-left' && x > split + HYSTERESIS) {
+        hoverClass.value = x < width * SPLIT_DEFAULT ? 'hover-left' : 'hover-right'
+      } else if (current === 'hover-left' && x > width * SPLIT_LEFT_EXPANDED) {
         hoverClass.value = 'hover-right'
-      } else if (current === 'hover-right' && x < split - HYSTERESIS) {
+      } else if (current === 'hover-right' && x < width * SPLIT_RIGHT_EXPANDED) {
         hoverClass.value = 'hover-left'
       }
-    }, 100)
-    mouseLeaveHandler = () => {
-      hoverClass.value = ''
-    }
-    document.addEventListener('mousemove', mouseMoveHandler)
-    document.documentElement.addEventListener('mouseleave', mouseLeaveHandler)
+    })
   }
+
+  document.addEventListener('mousemove', mouseMoveHandler, { passive: true })
+  document.documentElement.addEventListener('mouseleave', mouseLeaveHandler)
+  window.addEventListener('mouseout', windowMouseOutHandler)
+  window.addEventListener('blur', mouseLeaveHandler)
 
   window.addEventListener('resize', breakpointHandler)
 
@@ -397,7 +454,12 @@ onUnmounted(() => {
   }
   if (mouseLeaveHandler) {
     document.documentElement.removeEventListener('mouseleave', mouseLeaveHandler)
+    window.removeEventListener('blur', mouseLeaveHandler)
   }
+  if (windowMouseOutHandler) {
+    window.removeEventListener('mouseout', windowMouseOutHandler)
+  }
+  if (mouseMoveRaf) cancelAnimationFrame(mouseMoveRaf)
   if (observer) {
     observer.disconnect()
   }
@@ -469,10 +531,35 @@ onUnmounted(() => {
             <p class="subline">
               <span class="subline-divider" aria-hidden="true"></span>
               <span v-html="typewriterText"></span
-              ><span class="typewriter-cursor">|</span>
+              ><span
+                class="typewriter-cursor"
+                :class="{ 'is-done': typewriterDone }"
+                >|</span
+              >
             </p>
           </div>
         </div>
+        <button
+          class="mobile-scroll-hint"
+          type="button"
+          aria-label="向下查看我的作品"
+          @click="scrollToWorks"
+        >
+          <span>WORKS</span>
+          <svg
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
       </div>
     </aside>
 
@@ -481,7 +568,12 @@ onUnmounted(() => {
       <div class="content-area-inner">
         <section id="work">
           <div class="showcase">
-            <div v-for="item in works" :key="item.title" class="item scroll-animated-from-right" v-hover3d>
+            <div
+              v-for="item in works"
+              :key="item.title"
+              class="item scroll-animated-from-right"
+              v-hover3d
+            >
               <a
                 class="work-link"
                 :href="item.url"
@@ -510,7 +602,12 @@ onUnmounted(() => {
             </div>
           </div>
           <div class="works-title" :class="{ 'is-visible': worksReady }">
-            <div class="works-title-inner">
+            <div
+              class="works-title-inner"
+              :style="{
+                '--work-progress-pct': `${(workScrollProgress * 100).toFixed(2)}%`
+              }"
+            >
               <span class="title-line"></span>
               <span class="works-en">WORKS</span>
               <h3 class="headline">我的作品</h3>
@@ -554,9 +651,32 @@ onUnmounted(() => {
 </template>
 
 <style scoped lang="scss">
+:global(html) {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 16, 26, 0.24) transparent;
+}
+
 :global(body) {
   margin: 0;
   padding: 0;
+}
+
+:global(::-webkit-scrollbar) {
+  width: 6px;
+  height: 6px;
+}
+
+:global(::-webkit-scrollbar-track) {
+  background: transparent;
+}
+
+:global(::-webkit-scrollbar-thumb) {
+  border-radius: 999px;
+  background: rgba(15, 16, 26, 0.22);
+}
+
+:global(::-webkit-scrollbar-thumb:hover) {
+  background: rgba(15, 16, 26, 0.42);
 }
 
 :global(.toast-message) {
@@ -686,7 +806,7 @@ onUnmounted(() => {
   );
   border-right: 1px solid rgba(255, 255, 255, 0.06);
   color: var(--color-white);
-  transition: width 0.5s ease;
+  transition: width 0.62s cubic-bezier(0.32, 0.72, 0, 1);
 
   /* 柔和的暗室氛围光晕（与代码高亮及右侧作品封面色系一致） */
   &::before {
@@ -757,6 +877,7 @@ onUnmounted(() => {
     gap: 16px;
     z-index: 3;
     pointer-events: none;
+    transition: opacity 0.45s ease;
 
     .decor-line {
       width: 1px;
@@ -781,7 +902,7 @@ onUnmounted(() => {
     z-index: 4;
     left: 0;
     right: 0;
-    bottom: clamp(48px, 9vh, 84px);
+    bottom: clamp(88px, 14vh, 144px);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -858,14 +979,19 @@ onUnmounted(() => {
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 24px clamp(28px, 4vw, 56px) 184px;
+        padding: 24px clamp(28px, 4vw, 56px) 224px;
         overflow: auto;
       }
 
       :deep(.code-body pre) {
         font-size: 14px;
         line-height: 1.9;
+        transition: font-size 0.4s ease;
       }
+    }
+
+    .mobile-scroll-hint {
+      display: none;
     }
 
     p.subline {
@@ -1130,6 +1256,10 @@ onUnmounted(() => {
   margin-left: 2px;
   color: var(--color-white);
   animation: cursor-blink 0.8s step-end infinite;
+
+  &.is-done {
+    animation: cursor-idle 2.4s ease-in-out infinite;
+  }
 }
 
 @keyframes cursor-blink {
@@ -1139,6 +1269,16 @@ onUnmounted(() => {
   }
   50% {
     opacity: 0;
+  }
+}
+
+@keyframes cursor-idle {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.1;
   }
 }
 
@@ -1154,8 +1294,8 @@ onUnmounted(() => {
     linear-gradient(to bottom, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
   background-size: 32px 32px;
   transition:
-    margin-left 0.5s ease,
-    width 0.5s ease,
+    margin-left 0.62s cubic-bezier(0.32, 0.72, 0, 1),
+    width 0.62s cubic-bezier(0.32, 0.72, 0, 1),
     background-color 0.5s ease;
 
   .content-area-inner {
@@ -1163,6 +1303,7 @@ onUnmounted(() => {
     width: 100%;
     padding: 0 clamp(24px, 3vw, 48px);
     box-sizing: border-box;
+    transition: padding 0.62s cubic-bezier(0.32, 0.72, 0, 1);
 
     section {
       max-width: 530px;
@@ -1182,6 +1323,7 @@ onUnmounted(() => {
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: clamp(36px, 4.2vw, 60px);
   align-items: stretch;
+  transition: column-gap 0.62s cubic-bezier(0.32, 0.72, 0, 1);
 
   .works-title {
     display: flex;
@@ -1237,13 +1379,22 @@ onUnmounted(() => {
       text-orientation: upright;
       font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       font-size: 15px;
-      font-weight: 500;
+      font-weight: 600;
       letter-spacing: 0.42em;
       line-height: 1;
-      color: rgba(0, 0, 0, 0.6);
       margin: 0;
       padding: 0;
       white-space: nowrap;
+      color: transparent;
+      background-image: linear-gradient(
+        to bottom,
+        rgba(15, 16, 26, 0.92) 0%,
+        rgba(15, 16, 26, 0.92) var(--work-progress-pct, 0%),
+        rgba(15, 16, 26, 0.28) var(--work-progress-pct, 0%),
+        rgba(15, 16, 26, 0.28) 100%
+      );
+      -webkit-background-clip: text;
+      background-clip: text;
     }
   }
 }
@@ -1252,7 +1403,8 @@ onUnmounted(() => {
   position: relative;
   overflow: hidden;
   width: 100%;
-  height: min(49vw, 220px);
+  aspect-ratio: 2.14 / 1;
+  max-height: 220px;
   margin-bottom: 5.5vh;
   cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1284,6 +1436,16 @@ onUnmounted(() => {
         rgba(8, 10, 18, 0.02) 72%,
         rgba(8, 10, 18, 0) 100%
       );
+
+      .container-mid {
+        transform: translateY(calc(-50% - 3px));
+
+        .item-tags span {
+          border-color: rgba(255, 255, 255, 0.3);
+          background: rgba(255, 255, 255, 0.16);
+          color: #fff;
+        }
+      }
     }
 
     .work-link::after {
@@ -1321,10 +1483,12 @@ onUnmounted(() => {
       padding: 0 min(16vw, 30px);
       transform: translateY(-50%);
       box-sizing: border-box;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 
       h5 {
         color: var(--color-white);
         text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+        transition: font-size 0.45s ease;
       }
 
       p {
@@ -1333,6 +1497,7 @@ onUnmounted(() => {
         font-size: min(4vw, 16px);
         opacity: 0.88;
         text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        transition: font-size 0.45s ease;
       }
 
       .item-tags {
@@ -1353,6 +1518,10 @@ onUnmounted(() => {
           letter-spacing: 0.03em;
           color: rgba(255, 255, 255, 0.86);
           backdrop-filter: blur(4px);
+          transition:
+            border-color 0.3s ease,
+            background-color 0.3s ease,
+            color 0.3s ease;
         }
       }
     }
@@ -1461,8 +1630,8 @@ onUnmounted(() => {
   }
 }
 
-/* 鼠标移到左侧：左栏展开并柔和提亮氛围光，右栏收缩 */
-.hover-left {
+/* 鼠标移到左侧：左栏展开至 65% 并柔和提亮氛围光，右栏收缩至 35% 且卡片随栏宽等比缩小 */
+.home.hover-left {
   --split: 65%;
 
   .intro-panel {
@@ -1483,16 +1652,45 @@ onUnmounted(() => {
       background: rgba(255, 255, 255, 0.065);
     }
   }
+
+  .content-area .content-area-inner {
+    padding: 0 clamp(16px, 2vw, 32px);
+  }
+
+  #work {
+    column-gap: clamp(18px, 2.2vw, 34px);
+
+    .showcase .item .info .container-mid {
+      padding: 0 22px;
+
+      h5 {
+        font-size: min(4.2vw, 20px);
+      }
+
+      p {
+        font-size: min(3.2vw, 14px);
+      }
+    }
+  }
 }
 
-/* 鼠标移到右侧：左栏收缩，右栏展开 */
-.hover-right {
+/* 鼠标移到右侧：左栏收缩，右栏展开（适当缩小代码字号并淡化竖排装饰，避免拥挤与溢出） */
+.home.hover-right {
   --split: 35%;
 
   .intro-panel {
+    .vertical-decor {
+      opacity: 0.2;
+    }
+
     .code-wrap :deep(.code-body) {
-      padding-left: 32px;
-      padding-right: 24px;
+      padding-left: 34px;
+      padding-right: 22px;
+    }
+
+    .code-wrap :deep(.code-body pre) {
+      font-size: 12.5px;
+      line-height: 1.85;
     }
   }
 }
@@ -1539,17 +1737,41 @@ onUnmounted(() => {
     }
 
     .quote-panel {
-      bottom: 28px;
+      bottom: clamp(92px, 13vh, 128px);
       padding: 0 20px;
     }
 
     .container-mid {
+      .mobile-scroll-hint {
+        position: absolute;
+        z-index: 5;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 6px 12px;
+        border: none;
+        background: transparent;
+        color: rgba(255, 255, 255, 0.48);
+        font-family: var(--font-serif);
+        font-size: 10px;
+        letter-spacing: 0.26em;
+        cursor: pointer;
+
+        svg {
+          animation: mobile-scroll-bounce 1.8s ease-in-out infinite;
+        }
+      }
+
       .code-wrap :deep(.mac-window) {
         font-size: 11.5px;
       }
 
       .code-wrap :deep(.code-body) {
-        padding: 28px 16px 192px;
+        padding: 24px 16px 228px;
       }
 
       p.subline {
@@ -1589,16 +1811,25 @@ onUnmounted(() => {
     flex-direction: column;
     max-width: 530px;
     min-height: auto;
-    padding: 24px 0 48px;
+    padding: 0 0 48px;
 
     .works-title {
       order: -1;
+      position: sticky;
+      top: 0;
+      z-index: 300;
       justify-content: flex-start;
-      margin-bottom: 1.2em;
+      margin: 0 -20px 18px;
+      padding: 14px 20px;
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.06);
 
       .works-title-inner {
         position: static;
         transform: translateY(8px);
+        width: 100%;
         flex-direction: row;
         align-items: center;
         gap: 10px;
@@ -1631,13 +1862,26 @@ onUnmounted(() => {
         font-size: 15px;
         letter-spacing: 0.18em;
         line-height: normal;
-        color: rgba(0, 0, 0, 0.55);
+        background-image: linear-gradient(
+          to right,
+          rgba(15, 16, 26, 0.92) 0%,
+          rgba(15, 16, 26, 0.92) var(--work-progress-pct, 0%),
+          rgba(15, 16, 26, 0.28) var(--work-progress-pct, 0%),
+          rgba(15, 16, 26, 0.28) 100%
+        );
       }
     }
   }
 
   #work .showcase .item {
+    aspect-ratio: auto;
+    height: min(49vw, 220px);
+    max-height: none;
     margin-bottom: 3vh;
+
+    &:hover .info .container-mid {
+      transform: none;
+    }
 
     .device-badges {
       top: 8px;
@@ -1684,12 +1928,15 @@ onUnmounted(() => {
 @media (max-width: 767px) and (max-height: 700px) {
   .intro-panel {
     .quote-panel {
-      bottom: 12px;
+      bottom: 66px;
     }
 
     .container-mid {
+      .mobile-scroll-hint {
+        bottom: 8px;
+      }
       .code-wrap :deep(.code-body) {
-        padding: 10px 16px 148px;
+        padding: 10px 16px 168px;
       }
 
       .code-wrap :deep(.code-body pre) {
@@ -1705,6 +1952,18 @@ onUnmounted(() => {
   }
 }
 
+@keyframes mobile-scroll-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateY(4px);
+    opacity: 1;
+  }
+}
+
 /* 减少动效偏好：关闭主要动画与过渡 */
 @media (prefers-reduced-motion: reduce) {
   .intro-panel,
@@ -1713,6 +1972,7 @@ onUnmounted(() => {
   .animation-container,
   .item,
   .item .background-image,
+  .item .info .container-mid,
   .work-link::after,
   .bgm-toggle {
     transition: none !important;
@@ -1733,7 +1993,8 @@ onUnmounted(() => {
   }
 
   .bgm-bars i,
-  .typewriter-cursor {
+  .typewriter-cursor,
+  .mobile-scroll-hint svg {
     animation: none !important;
   }
 
