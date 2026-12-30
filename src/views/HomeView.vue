@@ -710,6 +710,7 @@ onUnmounted(() => {
   --color-dark: #111;
   --fs-lg: min(5.333vw, 24px);
   --split: 50%;
+  --split-transition: 0.9s cubic-bezier(0.4, 0, 0.2, 1);
   font-family: var(--font-primary);
   font-weight: 400;
   color: var(--color-black);
@@ -806,7 +807,7 @@ onUnmounted(() => {
   );
   border-right: 1px solid rgba(255, 255, 255, 0.06);
   color: var(--color-white);
-  transition: width 0.62s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: width var(--split-transition);
 
   /* 柔和的暗室氛围光晕（与代码高亮及右侧作品封面色系一致） */
   &::before {
@@ -877,7 +878,7 @@ onUnmounted(() => {
     gap: 16px;
     z-index: 3;
     pointer-events: none;
-    transition: opacity 0.45s ease;
+    transition: opacity 0.65s ease;
 
     .decor-line {
       width: 1px;
@@ -986,7 +987,7 @@ onUnmounted(() => {
       :deep(.code-body pre) {
         font-size: 14px;
         line-height: 1.9;
-        transition: font-size 0.4s ease;
+        transition: font-size 0.65s ease;
       }
     }
 
@@ -1294,8 +1295,8 @@ onUnmounted(() => {
     linear-gradient(to bottom, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
   background-size: 32px 32px;
   transition:
-    margin-left 0.62s cubic-bezier(0.32, 0.72, 0, 1),
-    width 0.62s cubic-bezier(0.32, 0.72, 0, 1),
+    margin-left var(--split-transition),
+    width var(--split-transition),
     background-color 0.5s ease;
 
   .content-area-inner {
@@ -1303,7 +1304,7 @@ onUnmounted(() => {
     width: 100%;
     padding: 0 clamp(24px, 3vw, 48px);
     box-sizing: border-box;
-    transition: padding 0.62s cubic-bezier(0.32, 0.72, 0, 1);
+    transition: padding var(--split-transition);
 
     section {
       max-width: 530px;
@@ -1323,7 +1324,7 @@ onUnmounted(() => {
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: clamp(36px, 4.2vw, 60px);
   align-items: stretch;
-  transition: column-gap 0.62s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: column-gap var(--split-transition);
 
   .works-title {
     display: flex;
@@ -1488,7 +1489,7 @@ onUnmounted(() => {
       h5 {
         color: var(--color-white);
         text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
-        transition: font-size 0.45s ease;
+        transition: font-size 0.65s ease;
       }
 
       p {
@@ -1497,7 +1498,7 @@ onUnmounted(() => {
         font-size: min(4vw, 16px);
         opacity: 0.88;
         text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-        transition: font-size 0.45s ease;
+        transition: font-size 0.65s ease;
       }
 
       .item-tags {
