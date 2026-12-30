@@ -510,13 +510,14 @@ onUnmounted(() => {
 
     <!-- 左侧：第一屏内容 -->
     <aside id="intro" class="intro-panel">
+      <div class="intro-inner">
       <div class="vertical-decor" aria-hidden="true">
         <span class="decor-line"></span>
         <span class="decor-text">JiangWen · Front-end Engineer · Portfolio</span>
       </div>
       <div class="container-mid">
         <div
-          class="animation-container animation-fade-down cursor-pointer code-wrap"
+          class="animation-container animation-fade-down code-card"
           role="button"
           tabindex="0"
           aria-label="打开交互终端"
@@ -524,7 +525,19 @@ onUnmounted(() => {
           @keydown.enter.prevent="handleCodeCardClick"
           @keydown.space.prevent="handleCodeCardClick"
         >
-          <CodeCard :code="aboutCode" />
+          <!-- 框架层：铺满当前栏宽（65vw），只画背景与标题栏 -->
+          <div class="code-frame" aria-hidden="true">
+            <div class="frame-bar">
+              <span class="frame-dot frame-dot-red"></span>
+              <span class="frame-dot frame-dot-yellow"></span>
+              <span class="frame-dot frame-dot-green"></span>
+              <span class="frame-file">about.js</span>
+            </div>
+          </div>
+          <!-- 内容层：固定 50vw，随分栏整体位移，和引语完全同一套规则 -->
+          <div class="code-wrap">
+            <CodeCard :code="aboutCode" />
+          </div>
         </div>
         <div class="quote-panel">
           <div class="animation-container animation-fade-left">
@@ -560,6 +573,7 @@ onUnmounted(() => {
             <path d="m6 9 6 6 6-6" />
           </svg>
         </button>
+      </div>
       </div>
     </aside>
 
@@ -709,7 +723,6 @@ onUnmounted(() => {
   --color-white: #fff;
   --color-dark: #111;
   --fs-lg: min(5.333vw, 24px);
-  --split: 50%;
   --split-transition: 0.9s cubic-bezier(0.4, 0, 0.2, 1);
   font-family: var(--font-primary);
   font-weight: 400;
@@ -795,7 +808,7 @@ onUnmounted(() => {
   z-index: 10;
   top: 0;
   left: 0;
-  width: var(--split);
+  width: 65vw;
   height: 100vh;
   box-sizing: border-box;
   overflow: hidden;
@@ -807,7 +820,10 @@ onUnmounted(() => {
   );
   border-right: 1px solid rgba(255, 255, 255, 0.06);
   color: var(--color-white);
-  transition: width var(--split-transition);
+  contain: layout paint;
+  transform: translateX(-15vw);
+  will-change: transform;
+  transition: transform var(--split-transition);
 
   /* 柔和的暗室氛围光晕（与代码高亮及右侧作品封面色系一致） */
   &::before {
@@ -850,21 +866,30 @@ onUnmounted(() => {
     inset: 0;
     pointer-events: none;
     background-image:
+      radial-gradient(
+        ellipse 80% 74% at 50% 46%,
+        rgba(11, 12, 18, 0) 0%,
+        rgba(11, 12, 18, 0) 46%,
+        rgba(11, 12, 18, 0.72) 78%,
+        rgba(11, 12, 18, 1) 100%
+      ),
       linear-gradient(to right, rgba(255, 255, 255, 0.038) 1px, transparent 1px),
       linear-gradient(to bottom, rgba(255, 255, 255, 0.038) 1px, transparent 1px);
-    background-size: 32px 32px;
-    mask-image: radial-gradient(
-      ellipse 80% 74% at 50% 46%,
-      rgba(0, 0, 0, 0.9) 0%,
-      rgba(0, 0, 0, 0.35) 60%,
-      transparent 100%
-    );
-    -webkit-mask-image: radial-gradient(
-      ellipse 80% 74% at 50% 46%,
-      rgba(0, 0, 0, 0.9) 0%,
-      rgba(0, 0, 0, 0.35) 60%,
-      transparent 100%
-    );
+    background-size:
+      100% 100%,
+      32px 32px,
+      32px 32px;
+  }
+
+  /* 面板内内容层：固定为「静止态」宽度，只做位移/缩放的合成器动画 */
+  .intro-inner {
+    position: relative;
+    width: 50vw;
+    height: 100%;
+    box-sizing: border-box;
+    transform-origin: left center;
+    transform: translateX(15vw);
+    transition: transform var(--split-transition);
   }
 
   .vertical-decor {
@@ -878,7 +903,7 @@ onUnmounted(() => {
     gap: 16px;
     z-index: 3;
     pointer-events: none;
-    transition: opacity 0.65s ease;
+    transition: opacity 0.65s ease, transform var(--split-transition);
 
     .decor-line {
       width: 1px;
@@ -910,8 +935,11 @@ onUnmounted(() => {
     padding: 0 24px;
     box-sizing: border-box;
     pointer-events: none;
+    will-change: transform;
+    transition: transform var(--split-transition);
   }
 
+  /* 代码块比可见区宽 15vw，静止态用位移还原到 50vw 内居中 */
   .container-mid {
     position: relative;
     z-index: 2;
@@ -922,11 +950,82 @@ onUnmounted(() => {
     flex-direction: column;
     align-items: stretch;
 
-    .code-wrap {
-      width: 100%;
-      height: 100%;
+    .code-card {
+      position: relative;
+      display: block;
+      width: 65vw;
       flex: 1;
       min-height: 0;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid rgba(255, 255, 255, 0.65);
+        outline-offset: -4px;
+      }
+    }
+
+    .code-frame {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(
+        ellipse 68% 54% at 50% 46%,
+        rgba(28, 30, 48, 0.34) 0%,
+        rgba(14, 15, 24, 0.08) 72%,
+        transparent 100%
+      );
+      transition: background 0.4s ease;
+
+      .frame-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 48px;
+        padding: 0 20px;
+        box-sizing: border-box;
+        background: rgba(255, 255, 255, 0.05);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        transition: background 0.2s ease;
+      }
+
+      .frame-dot {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+
+        &-red {
+          background: #ff5f57;
+        }
+
+        &-yellow {
+          background: #febc2e;
+        }
+
+        &-green {
+          background: #28c840;
+        }
+      }
+
+      .frame-file {
+        margin-left: auto;
+        font-family: 'SF Mono', 'Fira Code', monospace;
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.38);
+        /* 标题贴着「当前可见宽度」的右边缘 */
+        transform: translateX(-15vw);
+        will-change: transform;
+        transition: transform var(--split-transition);
+      }
+    }
+
+    .code-wrap {
+      position: relative;
+      z-index: 2;
+      width: 50vw;
+      height: 100%;
+      transform: translateX(0);
+      will-change: transform;
+      transition: transform var(--split-transition);
 
       &:focus-visible {
         outline: 2px solid rgba(255, 255, 255, 0.65);
@@ -939,6 +1038,7 @@ onUnmounted(() => {
         max-width: none;
         border: none;
         border-radius: 0;
+        background: transparent;
         box-shadow: none !important;
         transform: none !important;
         transition: none;
@@ -948,29 +1048,17 @@ onUnmounted(() => {
         display: flex;
         flex-direction: column;
         height: 100%;
+        box-sizing: border-box;
+        /* 让出框架层标题栏的高度 */
+        padding-top: 48px;
         border-radius: 0;
         font-size: 14px;
-        background: radial-gradient(
-          ellipse 68% 54% at 50% 46%,
-          rgba(28, 30, 48, 0.34) 0%,
-          rgba(14, 15, 24, 0.08) 72%,
-          transparent 100%
-        );
-        transition: background 0.4s ease;
+        background: transparent;
       }
 
+      /* 框架层已经画了标题栏，这里只占位 */
       :deep(.title-bar) {
-        flex-shrink: 0;
-        padding: 14px 20px;
-        background: rgba(255, 255, 255, 0.035);
-        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-        backdrop-filter: blur(8px);
-        cursor: pointer;
-        transition: background 0.2s ease;
-
-        &:hover {
-          background: rgba(255, 255, 255, 0.075);
-        }
+        display: none;
       }
 
       :deep(.code-body) {
@@ -1064,7 +1152,7 @@ onUnmounted(() => {
   padding: 6px 12px;
   border: 1px solid rgba(0, 0, 0, 0.12);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.88);
   color: rgba(0, 0, 0, 0.64);
   font-family: var(--font-primary);
   font-size: 12px;
@@ -1072,7 +1160,6 @@ onUnmounted(() => {
   letter-spacing: 0.03em;
   white-space: nowrap;
   cursor: pointer;
-  backdrop-filter: blur(6px);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
   transition:
     color 0.25s ease,
@@ -1119,10 +1206,9 @@ onUnmounted(() => {
   padding: 0 14px 0 12px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 999px;
-  background: rgba(17, 17, 24, 0.72);
+  background: rgba(17, 17, 24, 0.9);
   color: #fff;
   cursor: pointer;
-  backdrop-filter: blur(10px);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
   transition:
     transform 0.25s ease,
@@ -1286,25 +1372,26 @@ onUnmounted(() => {
 /* 右侧内容区域 */
 .content-area {
   position: relative;
-  margin-left: var(--split);
-  width: calc(100% - var(--split));
+  margin-left: 35vw;
+  width: 65vw;
   box-sizing: border-box;
   background-color: #fff;
   background-image:
     linear-gradient(to right, rgba(0, 0, 0, 0.04) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
   background-size: 32px 32px;
-  transition:
-    margin-left var(--split-transition),
-    width var(--split-transition),
-    background-color 0.5s ease;
+  contain: layout;
+  transition: background-color 0.5s ease;
 
   .content-area-inner {
     position: relative;
-    width: 100%;
+    width: 50vw;
     padding: 0 clamp(24px, 3vw, 48px);
     box-sizing: border-box;
-    transition: padding var(--split-transition);
+    /* 缩放锚在左上角：右栏变窄时卡片只往右下收，不会整体跳着居中 */
+    transform-origin: left top;
+    transform: translateX(15vw);
+    transition: transform var(--split-transition);
 
     section {
       max-width: 530px;
@@ -1324,7 +1411,6 @@ onUnmounted(() => {
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: clamp(36px, 4.2vw, 60px);
   align-items: stretch;
-  transition: column-gap var(--split-transition);
 
   .works-title {
     display: flex;
@@ -1512,13 +1598,12 @@ onUnmounted(() => {
           padding: 2px 8px;
           border: 1px solid rgba(255, 255, 255, 0.18);
           border-radius: 999px;
-          background: rgba(255, 255, 255, 0.1);
+          background: rgba(255, 255, 255, 0.14);
           font-family: var(--font-primary);
           font-size: 10px;
           line-height: 1.5;
           letter-spacing: 0.03em;
           color: rgba(255, 255, 255, 0.86);
-          backdrop-filter: blur(4px);
           transition:
             border-color 0.3s ease,
             background-color 0.3s ease,
@@ -1595,8 +1680,7 @@ onUnmounted(() => {
       line-height: 1.6;
       border: 1.5px solid rgba(255, 255, 255, 0.8);
       color: rgba(255, 255, 255, 0.9);
-      background: rgba(0, 0, 0, 0.45);
-      backdrop-filter: blur(4px);
+      background: rgba(0, 0, 0, 0.52);
     }
   }
 }
@@ -1631,68 +1715,82 @@ onUnmounted(() => {
   }
 }
 
-/* 鼠标移到左侧：左栏展开至 65% 并柔和提亮氛围光，右栏收缩至 35% 且卡片随栏宽等比缩小 */
+/* 鼠标移到左侧：左栏展开至 65vw、右栏压缩至 35vw —— 只做位移与等比缩放（合成器动画） */
 .home.hover-left {
-  --split: 65%;
-
   .intro-panel {
+    transform: translateX(0);
+
     &::before {
       opacity: 1;
     }
 
-    .code-wrap :deep(.mac-window) {
+    .intro-inner {
+      transform: translateX(0);
+    }
+
+    /* 内容层右移半个栏宽差 → 在 65vw 里居中；引语同一规则 */
+    .code-wrap {
+      transform: translateX(7.5vw);
+    }
+
+    .quote-panel {
+      transform: translateX(7.5vw);
+    }
+
+    .code-frame {
       background: radial-gradient(
         ellipse 72% 58% at 50% 46%,
         rgba(34, 37, 60, 0.44) 0%,
         rgba(18, 20, 32, 0.14) 72%,
         transparent 100%
       );
-    }
 
-    .code-wrap :deep(.title-bar) {
-      background: rgba(255, 255, 255, 0.065);
+      .frame-file {
+        transform: translateX(0);
+      }
+
+      .frame-bar {
+        background: rgba(255, 255, 255, 0.09);
+      }
     }
   }
 
   .content-area .content-area-inner {
-    padding: 0 clamp(16px, 2vw, 32px);
-  }
-
-  #work {
-    column-gap: clamp(18px, 2.2vw, 34px);
-
-    .showcase .item .info .container-mid {
-      padding: 0 22px;
-
-      h5 {
-        font-size: min(4.2vw, 20px);
-      }
-
-      p {
-        font-size: min(3.2vw, 14px);
-      }
-    }
+    /* 缩放锚在左上：卡片缩到 35vw 宽并正好贴到右边缘，不做整体居中位移 */
+    transform: translateX(calc(30vw - 63px)) scale(0.875);
   }
 }
 
-/* 鼠标移到右侧：左栏收缩，右栏展开（适当缩小代码字号并淡化竖排装饰，避免拥挤与溢出） */
+/* 鼠标移到右侧：左栏收缩至 35vw、右栏展开至 65vw，左栏内容等比缩小并淡化竖排装饰 */
 .home.hover-right {
-  --split: 35%;
-
   .intro-panel {
+    transform: translateX(-30vw);
+
+    /* 卡片左边缘固定在 0，只由面板右边缘裁切：顶部标题栏完整、左边缘不丢 */
+    .intro-inner {
+      transform: translateX(30vw);
+    }
+
     .vertical-decor {
       opacity: 0.2;
     }
 
-    .code-wrap :deep(.code-body) {
-      padding-left: 34px;
-      padding-right: 22px;
+    /* 内容层左移半个栏宽差 → 在 35vw 里居中；引语同一规则 */
+    .code-wrap {
+      transform: translateX(-7.5vw);
     }
 
-    .code-wrap :deep(.code-body pre) {
-      font-size: 12.5px;
-      line-height: 1.85;
+    .quote-panel {
+      transform: translateX(-7.5vw);
     }
+
+    .code-frame .frame-file {
+      transform: translateX(-30vw);
+    }
+  }
+
+  .content-area .content-area-inner {
+    transform: translateX(7.5vw);
   }
 }
 
@@ -1732,6 +1830,41 @@ onUnmounted(() => {
     position: relative;
     width: 100%;
     min-height: 100vh;
+    transform: none;
+
+    .intro-inner {
+      position: static;
+      width: 100%;
+      height: auto;
+      min-height: 100vh;
+      transform: none;
+    }
+
+    .container-mid {
+      .code-card {
+        width: 100%;
+      }
+
+      .code-wrap {
+        width: 100%;
+        transform: none;
+
+        :deep(.code-body) {
+          /* safe：放得下就居中，放不下退回左对齐，避免长行被裁掉左半截 */
+          justify-content: safe center;
+        }
+      }
+
+      .code-frame {
+        .frame-file {
+          transform: none;
+        }
+      }
+    }
+
+    .quote-panel {
+      transform: none;
+    }
 
     .vertical-decor {
       display: none;
@@ -1772,6 +1905,8 @@ onUnmounted(() => {
       }
 
       .code-wrap :deep(.code-body) {
+        /* 移动端卡片即整屏，代码居中更像编辑器 */
+        justify-content: center;
         padding: 24px 16px 228px;
       }
 
@@ -1803,7 +1938,9 @@ onUnmounted(() => {
     width: 100%;
 
     .content-area-inner {
+      width: 100%;
       padding: 0 20px;
+      transform: none;
     }
   }
 
