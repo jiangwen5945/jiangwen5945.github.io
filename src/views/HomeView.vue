@@ -810,6 +810,7 @@ onUnmounted(() => {
   left: 0;
   width: 65vw;
   height: 100vh;
+  height: 100dvh;
   box-sizing: border-box;
   overflow: hidden;
   background: radial-gradient(
@@ -1831,13 +1832,16 @@ onUnmounted(() => {
     position: relative;
     width: 100%;
     min-height: 100vh;
+    /* svh：地址栏展开时的可视高度，首屏内容永远完整落在屏幕内 */
+    min-height: 100svh;
     transform: none;
 
     .intro-inner {
       position: static;
       width: 100%;
-      height: auto;
-      min-height: 100vh;
+      /* 用确定高度而不是 min-height，代码卡才能靠 flex:1 撑满第一屏 */
+      height: 100vh;
+      height: 100svh;
       transform: none;
     }
 
@@ -1873,6 +1877,7 @@ onUnmounted(() => {
 
     .quote-panel {
       bottom: clamp(92px, 13vh, 128px);
+      bottom: clamp(92px, 13svh, 128px);
       padding: 0 20px;
     }
 
@@ -1907,8 +1912,9 @@ onUnmounted(() => {
 
       .code-wrap :deep(.code-body) {
         /* 移动端卡片即整屏，代码居中更像编辑器 */
-        justify-content: center;
-        padding: 100px 16px 228px;
+        justify-content: safe center;
+        /* 底部补 48px 抵消框架层标题栏，让代码中心落在屏幕中心；上下必须对称 */
+        padding: 0 16px 48px;
       }
 
       p.subline {
@@ -2075,7 +2081,8 @@ onUnmounted(() => {
         bottom: 8px;
       }
       .code-wrap :deep(.code-body) {
-        padding: 10px 16px 168px;
+        /* 与主断点一致：底部只补 48px 抵消标题栏，避免居中整体偏上 */
+        padding: 0 16px 48px;
       }
 
       .code-wrap :deep(.code-body pre) {
